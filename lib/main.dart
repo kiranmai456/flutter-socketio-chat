@@ -3,13 +3,15 @@ import 'package:socket_io_app/group/group_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({Key? key}) : super(key: key);
+
   @override
-  State<HomePage> createState() => HomePageState();
+  State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   TextEditingController nameController = TextEditingController();
   final formKey = GlobalKey<FormState>();
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -20,7 +22,7 @@ class _HomePageState extends State<HomePage> {
         child: TextButton(
           onPressed: () => showDialog(
             context: context,
-            builder: (BuildContext context) => const AlertDialog(
+            builder: (BuildContext dialogContext) => AlertDialog(
               title: const Text("Please enter your name"),
               content: Form(
                 key: formKey,
@@ -38,7 +40,7 @@ class _HomePageState extends State<HomePage> {
                 TextButton(
                   onPressed: () {
                     nameController.clear();
-                    Navigator.pop(context);
+                    Navigator.pop(dialogContext);
                   },
                   child: const Text(
                     "Cancel",
@@ -52,13 +54,16 @@ class _HomePageState extends State<HomePage> {
                   onPressed: () {
                     if (formKey.currentState!.validate()) {
                       String name = nameController.text;
+
                       nameController.clear();
-                      Navigator.pop(context);
+                      Navigator.pop(dialogContext);
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const GroupPage(
+                          builder: (context) => GroupPage(
                             name: name,
+                            userId: '',
                           ),
                         ),
                       );
