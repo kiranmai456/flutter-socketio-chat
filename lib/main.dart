@@ -1,94 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:socket_io_app/group/group_page.dart';
+import 'screens/home_page.dart';
 
-class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
-
-  @override
-  State<HomePage> createState() => _HomePageState();
+void main() {
+  runApp(const ChatApp());
 }
 
-class _HomePageState extends State<HomePage> {
-  TextEditingController nameController = TextEditingController();
-  final formKey = GlobalKey<FormState>();
+class ChatApp extends StatelessWidget {
+  const ChatApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text("Group Chat App"),
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Advanced Chat App',
+      theme: ThemeData(
+        primarySwatch: Colors.teal,
       ),
-      body: Center(
-        child: TextButton(
-          onPressed: () => showDialog(
-            context: context,
-            builder: (BuildContext dialogContext) => AlertDialog(
-              title: const Text("Please enter your name"),
-              content: Form(
-                key: formKey,
-                child: TextFormField(
-                  controller: nameController,
-                  validator: (value) {
-                    if (value == null || value.length < 3) {
-                      return "User must have proper name";
-                    }
-                    return null;
-                  },
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    nameController.clear();
-                    Navigator.pop(dialogContext);
-                  },
-                  child: const Text(
-                    "Cancel",
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.green,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    if (formKey.currentState!.validate()) {
-                      String name = nameController.text;
-
-                      nameController.clear();
-                      Navigator.pop(dialogContext);
-
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => GroupPage(
-                            name: name,
-                            userId: '',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  child: const Text(
-                    "Enter",
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.blue,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          child: const Text(
-            "Initiate Group Chat",
-            style: TextStyle(
-              color: Colors.teal,
-              fontSize: 16,
-            ),
-          ),
-        ),
-      ),
+      home: const HomePage(),
     );
   }
 }

@@ -1,120 +1,200 @@
 import 'package:flutter/material.dart';
-import 'package:socket_io_app/group/msg_model.dart';
+import 'package:socket_io_app/screens/profile_page.dart';
 import 'package:socket_io_app/src/foundation/msg_widget/other_msg_widget.dart';
 import 'package:socket_io_app/src/foundation/msg_widget/own_msg_widget.dart';
-import 'package:socket_io_client/socket_io_client.dart' as IO;
+import '../models/msg_model.dart';
+import '../services/socket_service.dart';
+import 'package:intl/intl.dart';
 
 class GroupPage extends StatefulWidget {
-  final String name;
+  final String userName;
   final String userId;
-  const GroupPage({Key? key, required this.name, required this.userId})
-      : super(key: key);
+
+  const GroupPage({
+    super.key,
+    required this.userName,
+    required this.userId,
+  });
+
   @override
   State<GroupPage> createState() => _GroupPageState();
 }
 
 class _GroupPageState extends State<GroupPage> {
-  IO.Socket? socket;
-  List<MsgModel> listMsg = [];
-  // ignore: unused_field
-  TextEditingController _msgController = TextEditingController();
+  final SocketService socketService = SocketService();
+
+  final TextEditingController messageController =
+      TextEditingController();
+
+  final ScrollController scrollController =
+      ScrollController();
+
+  List<MsgModel> messages = [];
+
   @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-    connect();
-  }
 
-  void connect() {
-    socket = IO.io("http://localhost:3000", <String, dynamic>{
-      "transports": ["websocket"],
-      "autoConnect": false,
-    });
-    socket!.connect();
-    socket!.onConnect((_) {
-      print("Connected into frontend");
-      socket!.emit("sendMsgServer", (msg) {
-        print(msg);
-        if (msg["userId"] != widget.userId) {
-          setState(() {
-            listMsg.add(MsgModel(
-                msg: msg["msg"], type: msg["type"], sender: msg["senderName"]));
-          });
-        }
+    socketService.connect();
+
+    socketService.listenMessage((data) {
+      final msg = MsgModel(
+        id: data['id'] ?? '',
+        sender: data['sender'],
+        message: data['message'],
+        type: data['type'],
+        timestamp: DateTime.now(),
+      );
+
+      setState(() {
+        messages.add(msg);
       });
+
+      scrollToBottom();
     });
   }
 
-  void sendMsg(String msg, String senderName) {
-    MsgModel ownMsg = MsgModel(msg: msg, type: "ownMsg", sender: senderName);
-    listMsg.add(ownMsg);
+  void scrollToBottom() {
+    Future.delayed(
+      const Duration(milliseconds: 100),
+      () {
+        if (scrollController.hasClients) {
+          scrollController.animateTo(
+            scrollController.position.maxScrollExtent,
+            duration:
+                const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      },
+    );
+  }
+
+  void sendMessage() {
+    String text = messageController.text.trim();
+
+    if (text.isEmpty) return;
+
+    MsgModel ownMessage = MsgModel(
+      id: DateTime.now()
+          .millisecondsSinceEpoch
+          .toString(),
+      sender: widget.userName,
+      message: text,
+      type: "own",
+      timestamp: DateTime.now(),
+    );
+
     setState(() {
-      listMsg;
+      messages.add(ownMessage);
     });
-    socket!.emit('sendMsg', {
-      "type": "ownMsg",
-      "msg": msg,
-      "senderName": senderName,
+
+    socketService.sendMessage({
+      "id": ownMessage.id,
+      "sender": widget.userName,
+      "message": text,
+      "type": "other",
       "userId": widget.userId,
+      "timestamp":
+          ownMessage.timestamp.toIso8601String(),
     });
+
+    messageController.clear();
+
+    scrollToBottom();
+  }
+
+  String formatTime(DateTime time) {
+    return DateFormat('hh:mm a').format(time);
+  }
+
+  @override
+  void dispose() {
+    messageController.dispose();
+    scrollController.dispose();
+    socketService.disconnect();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Anomynous group"),
+        title: const Text("Group Chat"),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.person),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ProfilePage(
+                    userName: widget.userName,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
           Expanded(
-              child: ListView.builder(
-                  itemCount: listMsg.length,
-                  itemBuilder: (context, index) {
-                    if (listMsg[index].type == "ownMsg") {
-                      return OwnMsgWidget(
-                          msg: listMsg[index].msg,
-                          sender: listMsg[index].sender);
-                    } else {
-                      return OtherMsgWidget(
-                        msg: listMsg[index].msg,
-                        sender: listMsg[index].sender,
-                      );
-                    }
-                  })),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    controller: _msgController,
-                    decoration: const InputDecoration(
-                      hintText: "Type here...",
-                      border: const OutlineInputBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(20.0)),
-                        borderSide: BorderSide(
-                          width: 2,
-                        ),
+            child: ListView.builder(
+              controller: scrollController,
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final msg = messages[index];
+
+                if (msg.sender ==
+                    widget.userName) {
+                  return OwnMsgWidget(
+                    sender: msg.sender,
+                    message: msg.message,
+                    time: formatTime(
+                      msg.timestamp,
+                    ),
+                  );
+                }
+
+                return OtherMsgWidget(
+                  sender: msg.sender,
+                  message: msg.message,
+                  time: formatTime(
+                    msg.timestamp,
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller:
+                          messageController,
+                      decoration:
+                          const InputDecoration(
+                        hintText:
+                            "Type a message",
+                        border:
+                            OutlineInputBorder(),
                       ),
                     ),
                   ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    // ignore: unused_local_variable
-                    String msg = _msgController.text;
-                    if (msg.isNotEmpty) {
-                      sendMsg(msg, widget.name);
-                      _msgController.clear();
-                    }
-                  },
-                  icon: const Icon(
-                    Icons.send,
-                    color: Colors.teal,
+                  const SizedBox(width: 10),
+                  IconButton(
+                    onPressed: sendMessage,
+                    icon: const Icon(
+                      Icons.send,
+                      color: Colors.teal,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

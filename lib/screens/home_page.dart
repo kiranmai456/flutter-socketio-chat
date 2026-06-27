@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
-import 'package:socket_io_app/group/group_page.dart';
+import 'group_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -15,84 +15,81 @@ class _HomePageState extends State<HomePage> {
   final Uuid uuid = const Uuid();
 
   @override
+  void dispose() {
+    nameController.dispose();
+    super.dispose();
+  }
+
+  void _showJoinDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text("Enter Your Name"),
+          content: Form(
+            key: formKey,
+            child: TextFormField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                hintText: "Your Name",
+                border: OutlineInputBorder(),
+              ),
+              validator: (value) {
+                if (value == null || value.trim().length < 3) {
+                  return "Name must contain at least 3 characters";
+                }
+                return null;
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                nameController.clear();
+                Navigator.pop(dialogContext);
+              },
+              child: const Text("Cancel"),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  final String name = nameController.text.trim();
+
+                  Navigator.pop(dialogContext);
+
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => GroupPage(
+                        userName: name,
+                        userId: uuid.v4(),
+                      ),
+                    ),
+                  );
+
+                  nameController.clear();
+                }
+              },
+              child: const Text("Join"),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Group Chat App"),
+        title: const Text("Socket.IO Group Chat"),
+        centerTitle: true,
       ),
       body: Center(
-        child: TextButton(
-          onPressed: () {
-            showDialog(
-              context: context,
-              builder: (BuildContext dialogContext) {
-                return AlertDialog(
-                  title: const Text("Please enter your name"),
-                  content: Form(
-                    key: formKey,
-                    child: TextFormField(
-                      controller: nameController,
-                      validator: (value) {
-                        if (value == null || value.length < 3) {
-                          return "User must have proper name";
-                        }
-                        return null;
-                      },
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () {
-                        nameController.clear();
-                        Navigator.pop(dialogContext);
-                      },
-                      child: const Text(
-                        "Cancel",
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.green,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        if (formKey.currentState!.validate()) {
-                          String name = nameController.text;
-
-                          nameController.clear();
-                          Navigator.pop(dialogContext);
-
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => GroupPage(
-                                name: name,
-                                userId: uuid.v1(),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      child: const Text(
-                        "Enter",
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.blue,
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            );
-          },
-          child: const Text(
-            "Initiate Group Chat",
-            style: TextStyle(
-              color: Colors.teal,
-              fontSize: 16,
-            ),
-          ),
+        child: ElevatedButton.icon(
+          onPressed: _showJoinDialog,
+          icon: const Icon(Icons.chat),
+          label: const Text("Join Group Chat"),
         ),
       ),
     );
